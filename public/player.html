@@ -2,10 +2,14 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="description" content="Player trading terminal for buying and selling stocks, bonds, gold, and time deposits in EconStocksGame.">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Market Simulator</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
+        /* Hallmark · v2.0.0 · built: the project · redesign: polish · genre: modern-minimal · scope: app */
+        /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: E, polish fixes missing reduced-motion, contrast, tokens, tabular figures and heading order */
+        /* Hallmark · dropped #lbl-info-tag, #lbl-news-tag, #lbl-end-tag · 54 names the eyebrows above headings */
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
         
         :root {
             --bg: #F5F5F0;
@@ -15,13 +19,21 @@
             --border-light: #E6E3DF;
             --text: #111111;
             --text-dim: #686868;
+            --text-disabled: #4A4A4A;
             --green: #1B5E20;
             --red: #B71C1C;
-            --font-sans: 'Inter', -apple-system, sans-serif;
+            --shadow-sm: rgba(17, 17, 17, 0.05);
+            --shadow-md: rgba(17, 17, 17, 0.10);
+            --shadow-lg: rgba(17, 17, 17, 0.20);
+            --overlay: rgba(245, 245, 240, 0.95);
+            --font-sans: 'IBM Plex Sans', -apple-system, sans-serif;
             --font-serif: 'Playfair Display', serif;
         }
         
         * { box-sizing: border-box; margin: 0; padding: 0; }
+        ::selection { background: var(--text); color: var(--surface); }
+        input { caret-color: var(--text); }
+        html { overflow-x: clip; }
         
         body {
             font-family: var(--font-sans);
@@ -30,10 +42,12 @@
             padding-top: max(16px, env(safe-area-inset-top));
             padding-bottom: max(80px, env(safe-area-inset-bottom));
             background: var(--bg); color: var(--text);
+            overflow-x: clip;
             -webkit-font-smoothing: antialiased;
         }
 
-        h1, h2, h3, .info-val, #final-assets { font-family: var(--font-serif); font-weight: 500; letter-spacing: -0.5px; }
+        h1, h2, h3, .info-val, #final-assets { font-family: var(--font-serif); font-weight: 500; letter-spacing: -0.5px; text-wrap: balance; }
+        .info-val, #final-assets { font-variant-numeric: tabular-nums; }
 
         .app-container { max-width: 1400px; margin: 0 auto; }
         
@@ -42,85 +56,87 @@
 
         .card {
             background: var(--surface); padding: 16px; border: 1px solid var(--border);
-            border-radius: 0; box-shadow: 4px 4px 0px rgba(0,0,0,0.05); height: 100%; display: flex; flex-direction: column;
+            border-radius: 0; box-shadow: 4px 4px 0px var(--shadow-sm); height: 100%; display: flex; flex-direction: column;
         }
 
         select, input[type="text"], input[type="number"] {
             width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 0;
             background: var(--surface); font-size: 14px; margin-bottom: 12px; box-sizing: border-box;
-            outline: none; -webkit-appearance: none; color: var(--text); font-family: var(--font-sans); transition: box-shadow 0.2s;
+            -webkit-appearance: none; color: var(--text); font-family: var(--font-sans); transition: box-shadow 0.2s;
         }
-        select:focus, input:focus { box-shadow: 2px 2px 0px rgba(0,0,0,1); }
+        select:focus, input:focus { box-shadow: 2px 2px 0px var(--border); }
+        button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible, .tag:focus-visible { outline: 2px solid var(--border); outline-offset: 2px; }
 
         .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; height: 100%; }
         .info-box { background: var(--surface); padding: 12px; text-align: left; border: 1px solid var(--border); border-radius: 0; display: flex; flex-direction: column; justify-content: center; }
-        .info-label { font-size: 9px; color: var(--text-dim); margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+        .info-label { font-size: 11px; color: var(--text-dim); margin-bottom: 8px; font-weight: 600; }
         .info-val { font-size: 24px; color: var(--text); } 
         .info-val-accent { color: var(--text); }
 
         button {
             flex: 1; padding: 12px; border: 1px solid var(--border); font-weight: 600; 
-            border-radius: 0; font-size: 11px; cursor: pointer; transition: all 0.2s; 
-            font-family: var(--font-sans); text-transform: uppercase; letter-spacing: 1px;
+            border-radius: 0; font-size: 12px; cursor: pointer; transition: transform 0.15s ease, background-color 0.2s ease, color 0.2s ease; 
+            font-family: var(--font-sans);
         }
         button:active { transform: translate(2px, 2px); }
+        button:disabled { opacity: 0.72; cursor: not-allowed; transform: none; }
         .btn-buy { background: var(--text); color: var(--surface); }
         .btn-sell { background: transparent; color: var(--text); }
         .btn-action { background: var(--text); color: var(--surface); width: 100%; }
-        .btn-disabled { background: var(--border-light); color: var(--text-dim); border-color: var(--border-light); pointer-events: none; }
+        .btn-disabled { background: var(--border-light); color: var(--text-disabled); border-color: var(--border-light); cursor: not-allowed; pointer-events: none; }
 
-        .tag { font-size: 9px; padding: 4px 8px; border-radius: 0; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; display: inline-block; vertical-align: middle; border: 1px solid var(--border); background: transparent; color: var(--text); transition: all 0.2s;}
+        .tag { font-size: 11px; padding: 4px 8px; border-radius: 0; font-weight: 600; display: inline-block; vertical-align: middle; border: 1px solid var(--border); background: transparent; color: var(--text); transition: background-color 0.2s ease, color 0.2s ease; }
         .tag:hover { background: var(--text); color: var(--surface); cursor: pointer; }
         
         .text-up { color: var(--green); } .text-down { color: var(--red); }
-        .price-change { font-size: 12px; font-weight: 500; font-family: var(--font-sans); margin-top: 4px; display: block;}
+        .price-change { font-size: 12px; font-weight: 500; font-family: var(--font-sans); margin-top: 4px; display: block; font-variant-numeric: tabular-nums; }
         
         .deposit-item { border-bottom: 1px solid var(--border-light); padding: 16px 0; font-size: 14px; display: flex; justify-content: space-between; align-items: flex-start; }
         .deposit-item:last-child { border-bottom: none; }
 
-        .section-title { font-family: var(--font-serif); font-size: 22px; font-weight: 400; letter-spacing: -0.5px; color: var(--text); margin: 0 0 16px 0; border-bottom: 2px solid var(--border); padding-bottom: 12px; }
+        .section-title { font-family: var(--font-serif); font-size: 22px; font-weight: 400; letter-spacing: -0.5px; color: var(--text); margin: 0 0 16px 0; border-bottom: 2px solid var(--border); padding-bottom: 12px; text-wrap: balance; }
 
         .holding-bar {
-            background: var(--surface-2); padding: 12px; font-size: 10px; margin: 16px 0; color: var(--text-dim); border: 1px solid var(--border);
-            display: flex; justify-content: space-between; align-items: center; text-transform: uppercase; letter-spacing: 1px; margin-top: auto; 
+            background: var(--surface-2); padding: 12px; font-size: 12px; margin: 16px 0; color: var(--text-dim); border: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center; margin-top: auto; 
         }
-        .holding-bar strong { color: var(--text); font-family: var(--font-serif); font-size: 14px; letter-spacing: 0; text-transform: none;}
+        .holding-bar strong { color: var(--text); font-family: var(--font-serif); font-size: 14px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 
         .trade-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
-        .trade-col select { margin: 0; font-size: 12px; padding: 10px; }
+        .trade-col select { margin: 0; font-size: 12px; padding: 8px 12px; }
         
         /* 修改年息標籤的排版 */
-        .bond-info { font-size: 9px; color: var(--text-dim); border: 1px solid var(--border-light); padding: 2px 4px; border-radius: 2px; display: inline-block; font-weight: 500; line-height: 1;}
+        .bond-info { font-size: 11px; color: var(--text-dim); border: 1px solid var(--border-light); padding: 4px; border-radius: 2px; display: inline-block; font-weight: 500; line-height: 1;}
 
-        #news-modal, #end-screen, #info-modal { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(245, 245, 240, 0.95); backdrop-filter: blur(4px); z-index: 200; display: none; align-items: center; justify-content: center; padding: 12px; }
-        .modal-card { background: var(--surface); width: 100%; max-width: 440px; padding: 24px; border-radius: 0; text-align: left; border: 1px solid var(--border); box-shadow: 8px 8px 0px rgba(0,0,0,0.1); max-height: 90vh; overflow-y: auto; }
+        #news-modal, #end-screen, #info-modal { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--overlay); backdrop-filter: blur(4px); z-index: 200; display: none; align-items: center; justify-content: center; padding: 12px; }
+        .modal-card { background: var(--surface); width: 100%; max-width: 440px; padding: 24px; border-radius: 0; text-align: left; border: 1px solid var(--border); box-shadow: 8px 8px 0px var(--shadow-md); max-height: 90vh; overflow-y: auto; }
         .modal-card h1 { font-size: 32px; margin-bottom: 12px; }
         .modal-card h2 { font-size: 24px; margin-bottom: 12px; }
         .modal-card p { font-size: 13px; color: var(--text-dim); line-height: 1.6; font-family: var(--font-sans); }
-        .modal-label { font-size: 9px; font-weight: 600; letter-spacing: 1.5px; color: var(--text-dim); margin-bottom: 12px; text-transform: uppercase;}
+        .modal-label { font-size: 12px; font-weight: 600; color: var(--text-dim); margin-bottom: 12px; }
 
-        #toast { position: fixed; bottom: max(40px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: var(--text); color: var(--surface); padding: 12px 24px; border-radius: 0; display: none; z-index: 100; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; border: 1px solid var(--border); box-shadow: 4px 4px 0px rgba(0,0,0,0.2); white-space: nowrap; }
+        #toast { position: fixed; bottom: max(40px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: var(--text); color: var(--surface); padding: 12px 24px; border-radius: 0; display: none; z-index: 100; font-size: 12px; font-weight: 600; border: 1px solid var(--border); box-shadow: 4px 4px 0px var(--shadow-lg); white-space: nowrap; }
 
-        #login-screen .card { padding: 40px 24px; box-shadow: 8px 8px 0px rgba(0,0,0,0.05); text-align: left; height: auto;}
+        #login-screen .card { padding: 40px 24px; box-shadow: 8px 8px 0px var(--shadow-sm); text-align: left; height: auto;}
         #login-screen h2 { font-size: 36px; font-weight: 500; letter-spacing: -1px; margin-bottom: 8px; }
-        #login-screen .login-sub { font-size: 10px; color: var(--text-dim); margin-bottom: 32px; text-transform: uppercase; letter-spacing: 1px;}
+        #login-screen .login-sub { font-size: 12px; color: var(--text-dim); margin-bottom: 32px; }
         #login-screen input { text-align: left; font-size: 16px; border-bottom: 2px solid var(--border); border-top: none; border-left: none; border-right: none; padding-left: 0; background: transparent;}
 
         .header-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 24px; border-bottom: 2px solid var(--border); padding-bottom: 16px;}
         .header-row h1 { font-size: 32px; font-weight: 500; letter-spacing: -1px; margin-bottom: 0;}
-        .player-meta { font-size: 9px; color: var(--text-dim); margin-top: 6px; text-transform: uppercase; letter-spacing: 0.5px;}
+        .player-meta { font-size: 12px; color: var(--text-dim); margin-top: 8px; display: flex; gap: 12px; align-items: center; }
         .player-meta a { color: var(--text); cursor: pointer; text-decoration: underline; font-weight: 600;}
         
-        .round-pill { background: transparent; color: var(--text); font-size: 9px; font-weight: 600; padding: 4px 8px; border: 1px solid var(--border); margin-bottom: 4px; white-space: nowrap; text-transform: uppercase; letter-spacing: 1px; }
+        .round-pill { background: transparent; color: var(--text); font-size: 11px; font-weight: 600; padding: 4px 8px; border: 1px solid var(--border); margin-bottom: 4px; white-space: nowrap; }
 
         .deposit-form { background: transparent; padding: 0; margin-bottom: 8px; border: none; }
         .deposit-form .row { display: flex; gap: 8px; flex-direction: column; }
         
-        .market-price-disp { font-size: 22px; font-weight: 500; font-family: var(--font-serif); letter-spacing: -0.5px; }
+        .market-price-disp { font-size: 22px; font-weight: 500; font-family: var(--font-serif); letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
         
-        #final-rank-badge { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--surface); background: var(--text); border: 1px solid var(--border); padding: 6px 12px; display: inline-block; margin-bottom: 16px; font-family: var(--font-sans); }
+        #final-rank-badge { font-size: 12px; font-weight: 700; color: var(--surface); background: var(--text); border: 1px solid var(--border); padding: 4px 12px; display: inline-block; margin-bottom: 16px; font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 
-        .lang-btn { position: fixed; top: 16px; right: 16px; background: transparent; color: var(--text); border: 1px solid var(--border); padding: 6px 10px; font-size: 10px; font-weight: 600; cursor: pointer; z-index: 1000; font-family: var(--font-sans); text-transform: uppercase;}
+        .lang-btn { position: fixed; top: 16px; right: 16px; background: transparent; color: var(--text); border: 1px solid var(--border); padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer; z-index: 1000; font-family: var(--font-sans); }
 
         @media (min-width: 768px) {
             body { padding: 24px 32px; }
@@ -130,7 +146,7 @@
             .info-grid { gap: 16px; }
             .info-box { padding: 16px; }
             .info-val { font-size: 32px; }
-            .info-label { font-size: 10px; letter-spacing: 1.5px; }
+            .info-label { font-size: 12px; }
             .modal-card { padding: 40px; }
             .modal-card h1 { font-size: 40px; }
             .header-row { margin-bottom: 32px; padding-bottom: 20px; }
@@ -138,12 +154,15 @@
             .deposit-form .row { flex-direction: row; gap: 12px; }
             .section-title { font-size: 26px; margin: 0 0 24px 0; }
             .market-price-disp { font-size: 26px; }
-            #final-rank-badge { font-size: 14px; padding: 8px 16px; letter-spacing: 2px; margin-bottom: 24px; }
+            #final-rank-badge { font-size: 14px; padding: 8px 16px; margin-bottom: 24px; }
             .lang-btn { top: 24px; right: 32px; }
         }
 
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
         .card { animation: fadeIn 0.4s ease-out; }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+        }
     </style>
 </head>
 <body>
@@ -151,14 +170,13 @@
 
     <div id="info-modal">
         <div class="modal-card">
-            <div class="modal-label" id="lbl-info-tag">KNOWLEDGE BASE</div>
             <h2 id="info-title" style="margin-bottom: 24px; font-family: var(--font-serif); font-weight: 500; letter-spacing: -0.5px;">Asset</h2>
             
-            <div class="modal-label" id="lbl-info-dse" style="border-bottom: 1px solid var(--border-light); padding-bottom: 8px; margin-bottom: 8px; color: var(--text);">HKDSE CONCEPT</div>
-            <p id="info-dse" style="margin-bottom: 24px;">...</p>
+            <div class="modal-label" id="lbl-info-dse" style="border-bottom: 1px solid var(--border-light); padding-bottom: 8px; margin-bottom: 8px; color: var(--text);">HKDSE Concept</div>
+            <p id="info-dse" style="margin-bottom: 24px;">…</p>
 
-            <div class="modal-label" id="lbl-info-fact" style="border-bottom: 1px solid var(--border-light); padding-bottom: 8px; margin-bottom: 8px; color: var(--text);">DID YOU KNOW?</div>
-            <p id="info-fact" style="margin-bottom: 32px;">...</p>
+            <div class="modal-label" id="lbl-info-fact" style="border-bottom: 1px solid var(--border-light); padding-bottom: 8px; margin-bottom: 8px; color: var(--text);">Did you know?</div>
+            <p id="info-fact" style="margin-bottom: 32px;">…</p>
 
             <button class="btn-action" id="btn-info-close" onclick="document.getElementById('info-modal').style.display='none'">Close</button>
         </div>
@@ -166,33 +184,30 @@
 
     <div id="news-modal">
         <div class="modal-card">
-            <div class="modal-label" id="lbl-news-tag">BREAKING NEWS</div>
             <h2 id="modal-title" style="font-family: var(--font-serif); font-weight: 500; letter-spacing: -0.5px;">News</h2>
-            <p id="modal-desc" style="margin-bottom: 32px;">...</p>
+            <p id="modal-desc" style="margin-bottom: 32px;">…</p>
             <button class="btn-action" id="btn-news" onclick="document.getElementById('news-modal').style.display='none'">Got it</button>
         </div>
     </div>
     
     <div id="end-screen">
         <div class="modal-card">
-            <div class="modal-label" id="lbl-end-tag">SESSION ENDED</div>
             <div style="display: flex; justify-content: space-between; align-items: flex-start;">
                 <h1 id="end-title">Game Over</h1>
-                <div id="final-rank-badge">RANK #--</div>
+                <div id="final-rank-badge">Rank #--</div>
             </div>
             
             <div id="final-assets" style="font-size: 40px; color: var(--text); margin-bottom: 20px; padding-top: 16px; border-top: 1px solid var(--border-light); font-family: var(--font-serif);">$0</div>
             
             <div id="final-breakdown" style="text-align: left; background: var(--surface-2); padding: 16px; font-size: 12px; border: 1px solid var(--border); margin-bottom: 24px;"></div>
             
-            <div class="modal-label" id="lbl-lb" style="margin-bottom: 12px; border-bottom: 2px solid var(--border); padding-bottom: 8px; color: var(--text);">LEADERBOARD</div>
+            <div class="modal-label" id="lbl-lb" style="margin-bottom: 12px; border-bottom: 2px solid var(--border); padding-bottom: 8px; color: var(--text);">Leaderboard</div>
             <div id="final-leaderboard"></div>
         </div>
     </div>
 
     <div id="login-screen" style="min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 16px;">
         <div class="card" style="max-width: 400px; margin: 0 auto; width: 100%;">
-            <div class="modal-label">01 / SIMULATOR</div>
             <h2 id="sim-title">Market Simulator</h2>
             <div class="login-sub" id="sim-sub">Enter to start trading</div>
             <input type="text" id="username" placeholder="Enter Name / Group">
@@ -205,21 +220,22 @@
             <div>
                 <h1 id="title-assets">My Assets</h1>
                 <div class="player-meta">
-                    <span id="lbl-client">CLIENT:</span> <span id="player-name-display" style="font-weight: 600; color: var(--text);"></span> &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a id="btn-logout" onclick="logout()">LOGOUT</a>
+                    <span><span id="lbl-client">Client:</span> <span id="player-name-display" style="font-weight: 600; color: var(--text);"></span></span>
+                    <a id="btn-logout" onclick="logout()">Log out</a>
                 </div>
             </div>
-            <span id="round-display" class="round-pill">Loading...</span>
+            <span id="round-display" class="round-pill">Loading…</span>
         </div>
 
         <div class="dashboard-grid">
             <div class="card">
                 <div class="info-grid">
                     <div class="info-box">
-                        <div class="info-label" id="lbl-cash">CASH</div>
+                        <div class="info-label" id="lbl-cash">Cash</div>
                         <div class="info-val" id="p-cash">$0</div>
                     </div>
                     <div class="info-box">
-                        <div class="info-label" id="lbl-total">TOTAL ASSETS</div>
+                        <div class="info-label" id="lbl-total">Total assets</div>
                         <div class="info-val info-val-accent" id="p-total">$0</div>
                     </div>
                 </div>
@@ -227,7 +243,7 @@
 
             <div class="card">
                 <div style="display:flex; align-items:baseline; justify-content:space-between; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 16px;">
-                    <h3 style="font-size: 20px;" id="title-dep">Time Deposit</h3>
+                    <h2 style="font-size: 20px;" id="title-dep">Time Deposit</h2>
                 </div>
                 <div class="deposit-form">
                     <div class="row">
@@ -270,13 +286,13 @@
         const i18n = {
             en: {
                 langBtn: "中文", simTitle: "Market Simulator", simSub: "Enter to start trading", namePlace: "Enter Name / Group", enterMarket: "Enter Market",
-                myAssets: "My Assets", client: "CLIENT:", logout: "LOGOUT", loading: "Loading...", cash: "CASH", total: "TOTAL ASSETS",
+                myAssets: "My Assets", client: "Client:", logout: "Log out", loading: "Loading…", cash: "Cash", total: "Total assets",
                 timeDeposit: "Time Deposit", amountPlace: "Amount", depBtn: "Deposit Now", noDep: "No Active Deposits",
-                marketTitle: "Market Overview", newsLabel: "BREAKING NEWS", newsBtn: "Got it", endLabel: "SESSION ENDED",
-                endTitle: "Game Over", endSub: "Final Asset Calculation", lbLabel: "LEADERBOARD", months: "Months", roundsLeft: "Rounds Left",
-                proc: "Processing", holding: "Holding", buy: "BUY", sell: "SELL", noCash: "No Cash", noHold: "No Holding", sec: "Securities",
-                you: "YOU", rank: "RANK", coupon: "Coupon", 
-                infoClose: "Close", infoTag: "KNOWLEDGE BASE", infoDSELabel: "HKDSE ECON CONCEPT", infoFactLabel: "DID YOU KNOW?",
+                marketTitle: "Market Overview", newsLabel: "Breaking news", newsBtn: "Got it", endLabel: "Session ended",
+                endTitle: "Game Over", endSub: "Final Asset Calculation", lbLabel: "Leaderboard", months: "Months", roundsLeft: "Rounds Left",
+                proc: "Processing", holding: "Holding", buy: "Buy", sell: "Sell", noCash: "No Cash", noHold: "No Holding", sec: "Securities",
+                you: "You", rank: "Rank", coupon: "Coupon", 
+                infoClose: "Close", infoTag: "Knowledge base", infoDSELabel: "HKDSE Econ Concept", infoFactLabel: "Did you know?",
                 infoStockTitle: "Stock (Equity)",
                 infoStockDSE: "A financial asset representing corporate ownership. It offers potential returns through dividends and capital gains, but carries higher risks as returns fluctuate with market conditions.",
                 infoStockFact: "The first modern stock market was established in Amsterdam in 1611 by the Dutch East India Company.",
@@ -339,13 +355,10 @@
             document.getElementById('deposit-amount').placeholder = t('amountPlace');
             document.getElementById('btn-dep').innerText = t('depBtn');
             document.getElementById('title-market').innerText = t('marketTitle');
-            document.getElementById('lbl-news-tag').innerText = t('newsLabel');
             document.getElementById('btn-news').innerText = t('newsBtn');
-            document.getElementById('lbl-end-tag').innerText = t('endLabel');
             document.getElementById('end-title').innerText = t('endTitle');
             document.getElementById('lbl-lb').innerText = t('lbLabel');
             
-            document.getElementById('lbl-info-tag').innerText = t('infoTag');
             document.getElementById('lbl-info-dse').innerText = t('infoDSELabel');
             document.getElementById('lbl-info-fact').innerText = t('infoFactLabel');
             document.getElementById('btn-info-close').innerText = t('infoClose');
@@ -360,7 +373,7 @@
             `;
             depSel.value = oldVal;
             
-            if(document.getElementById('round-display').innerText === 'Loading...' || document.getElementById('round-display').innerText === '載入中...') {
+            if(document.getElementById('round-display').innerText === 'Loading...' || document.getElementById('round-display').innerText === 'Loading…' || document.getElementById('round-display').innerText === '載入中...') {
                 document.getElementById('round-display').innerText = t('loading');
             }
         }
@@ -566,7 +579,7 @@
                 let arrow = change > 0 ? "↗" : (change < 0 ? "↘" : "");
                 let changeDisplay = change !== 0 ? `<span class="price-change ${colorClass}">${arrow} ${Math.abs(change).toFixed(2)} (${change>=0?"+":""}${pct.toFixed(1)}%)</span>` : `<span class="price-change" style="color:var(--text-dim);">—</span>`;
                 
-                let tagName = item.type === 'gold' ? 'GOLD' : (item.type === 'bond' ? 'BOND' : 'STOCK');
+                let tagName = item.type === 'gold' ? 'Gold' : (item.type === 'bond' ? 'Bond' : 'Stock');
                 let extraInfo = item.type === 'bond' ? `<span class="bond-info">${t('coupon')} ${item.coupon}%</span>` : '';
                 
                 let logoSrc = logoMap[code] || 'https://img.icons8.com/ios-filled/50/000000/line-chart.png';
